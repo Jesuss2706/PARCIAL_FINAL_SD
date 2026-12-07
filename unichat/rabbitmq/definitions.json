@@ -1,0 +1,36 @@
+{
+  "users": [
+    {
+      "name": "unichat",
+      "password_hash": "jA0mjnEIGAFkykotvZVW1kw+0aVhbb3E7PdfhZ+w9cSn6TtQ",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"]
+    }
+  ],
+  "vhosts": [{ "name": "/" }],
+  "permissions": [
+    { "user": "unichat", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }
+  ],
+  "exchanges": [
+    { "name": "chat.events", "vhost": "/", "type": "fanout", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "chat.events.dlx", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    {
+      "name": "q.historial", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-dead-letter-exchange": "chat.events.dlx", "x-dead-letter-routing-key": "q.historial.dlq" }
+    },
+    {
+      "name": "q.notificaciones", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-dead-letter-exchange": "chat.events.dlx", "x-dead-letter-routing-key": "q.notificaciones.dlq" }
+    },
+    { "name": "q.historial.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "q.notificaciones.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+  ],
+  "bindings": [
+    { "source": "chat.events", "vhost": "/", "destination": "q.historial", "destination_type": "queue", "routing_key": "", "arguments": {} },
+    { "source": "chat.events", "vhost": "/", "destination": "q.notificaciones", "destination_type": "queue", "routing_key": "", "arguments": {} },
+    { "source": "chat.events.dlx", "vhost": "/", "destination": "q.historial.dlq", "destination_type": "queue", "routing_key": "q.historial.dlq", "arguments": {} },
+    { "source": "chat.events.dlx", "vhost": "/", "destination": "q.notificaciones.dlq", "destination_type": "queue", "routing_key": "q.notificaciones.dlq", "arguments": {} }
+  ]
+}

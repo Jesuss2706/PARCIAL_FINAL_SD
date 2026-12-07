@@ -1,0 +1,127 @@
+<div class="app">
+  <!-- ── Salas ─────────────────────────────────────────────── -->
+  <aside class="salas">
+    <div class="marca">Uni<span>Chat</span></div>
+
+    <form class="crear" (ngSubmit)="crearSala()">
+      <input name="nuevaSala" [(ngModel)]="nuevaSala" placeholder="Nueva sala…" maxlength="40" />
+      <label class="check">
+        <input type="checkbox" name="notif" [(ngModel)]="nuevaSalaNotificar" /> Notificar a Telegram
+      </label>
+      <button class="primario" type="submit" [disabled]="!nuevaSala.trim()">Crear sala</button>
+    </form>
+
+    <h3>Mis salas</h3>
+    @for (s of misSalas(); track s.id) {
+      <button class="sala" [class.activa]="s.id === salaActivaId()" (click)="abrir(s)">
+        <span class="nombre"># {{ s.nombre }}</span>
+        <span class="meta">{{ s.miembros }} 👤 @if (s.notificar) { · 🔔 }</span>
+      </button>
+    } @empty {
+      <p class="vacio">Crea una sala o únete a una.</p>
+    }
+
+    @if (otrasSalas().length) {
+      <h3>Otras salas</h3>
+      @for (s of otrasSalas(); track s.id) {
+        <div class="sala otra">
+          <span class="nombre"># {{ s.nombre }}</span>
+          <button class="enlace" (click)="unirse(s)">Unirme</button>
+        </div>
+      }
+    }
+  </aside>
+
+  <!-- ── Conversación ──────────────────────────────────────── -->
+  <main class="conversacion">
+    @if (salaActiva(); as s) {
+      <header>
+        <div>
+          <h2># {{ s.nombre }}</h2>
+          <span class="tenue">creada por {{ s.creador }} · {{ s.miembros }} miembro(s)</span>
+        </div>
+        <button class="notif" [class.on]="s.notificar" (click)="cambiarNotificacion(s)"
+                [title]="s.notificar ? 'Los mensajes se envían a Telegram' : 'Activar envío a Telegram'">
+          {{ s.notificar ? '🔔 Telegram activo' : '🔕 Telegram apagado' }}
+        </button>
+      </header>
+
+      <div class="mensajes" #lista (scroll)="alDesplazar(lista)">
+        @if (hayMasHistorial()) {
+          <button class="anteriores" (click)="anteriores()" [disabled]="cargandoHistorial()">
+            {{ cargandoHistorial() ? 'Cargando…' : 'Cargar mensajes anteriores' }}
+          </button>
+        }
+        @for (m of mensajes(); track m.eventId) {
+          <div class="msg" [class.mio]="m.usuario === usuario()">
+            <div class="avatar" [style.background]="colorDe(m.usuario)">{{ inicial(m.usuario) }}</div>
+            <div class="burbuja">
+              <div class="cab">
+                <b>{{ m.usuario }}</b>
+                <span class="hora">{{ m.fecha | date: 'HH:mm:ss' }}</span>
+                <span class="inst" title="chat-server que recibió el mensaje">{{ m.instancia }}</span>
+              </div>
+              <div class="texto">{{ m.texto }}</div>
+            </div>
+          </div>
+        } @empty {
+          <p class="vacio centro">Todavía no hay mensajes en esta sala. ¡Escribe el primero!</p>
+        }
+      </div>
+
+      <div class="escribiendo">
+        @if (escribiendo().length) { {{ textoEscribiendo(escribiendo()) }} }
+      </div>
+
+      <form class="enviar" (ngSubmit)="enviar()">
+        <input name="texto" [(ngModel)]="texto" (input)="tecleando()" placeholder="Escribe un mensaje…"
+               maxlength="1000" autocomplete="off" />
+        <button class="primario" type="submit" [disabled]="!texto.trim()">Enviar</button>
+      </form>
+    } @else {
+      <div class="bienvenida">
+        <h2>Hola, {{ usuario() }} 👋</h2>
+        <p class="tenue">Elige una sala a la izquierda o crea una nueva.</p>
+      </div>
+    }
+  </main>
+
+  <!-- ── En línea y estado ─────────────────────────────────── -->
+  <aside class="lado">
+    <div class="yo">
+      <div class="avatar" [style.background]="colorDe(usuario())">{{ inicial(usuario()) }}</div>
+      <div>
+        <b>{{ usuario() }}</b>
+        <div class="estado" [class.ok]="chat.conectado()">
+          @if (chat.conectado()) { ● {{ chat.instancia() ?? 'conectado' }} } @else { ● reconectando… }
+        </div>
+      </div>
+      <button class="enlace salir" (click)="cerrarSesion()">Salir</button>
+    </div>
+
+    <h3>En línea ({{ chat.totalEnLinea() }})</h3>
+    @for (u of chat.enLinea(); track u.usuario) {
+      <div class="en-linea">
+        <span class="punto"></span>
+        <span>{{ u.usuario }}</span>
+        <span class="inst">{{ u.instancia }}</span>
+      </div>
+    } @empty {
+      <p class="vacio">Nadie en línea</p>
+    }
+
+    <div class="diag">
+      <h3>Diagnóstico</h3>
+      <div><span class="tenue">WebSocket:</span> {{ chat.instancia() ?? '—' }}</div>
+      @if (api.rastro(); as r) {
+        <div><span class="tenue">Última petición:</span> {{ r.ruta }}</div>
+        <div><span class="tenue">Gateway:</span> {{ r.gateway ?? '—' }}</div>
+        <div><span class="tenue">Réplica:</span> {{ r.instancia ?? '—' }}</div>
+      }
+    </div>
+  </aside>
+</div>
+
+@if (aviso()) {
+  <div class="aviso">{{ aviso() }}</div>
+}

@@ -1,0 +1,70 @@
+.app { display: grid; grid-template-columns: 260px 1fr 250px; height: 100vh; }
+
+/* ── Salas ── */
+.salas { background: var(--oscuro); color: #dfe4ee; padding: 18px 14px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px; }
+.marca { font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 10px; }
+.marca span { color: #7fb2ff; }
+.crear { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #2b3447; }
+.crear input:not([type=checkbox]) { background: #1f2738; border-color: #2f3a52; color: #fff; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #b9c2d3; }
+.salas h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8390a8; margin: 14px 4px 4px; }
+.sala { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;
+  padding: 8px 10px; border-radius: 8px; background: none; border: none; color: inherit; text-align: left; cursor: pointer; }
+.sala:hover { background: #222b3d; }
+.sala.activa { background: var(--acento); color: #fff; }
+.sala .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sala .meta { font-size: 12px; opacity: .75; white-space: nowrap; }
+.sala.otra { cursor: default; }
+.sala.otra .enlace { color: #7fb2ff; }
+.vacio { color: #8390a8; font-size: 13px; padding: 4px; }
+.vacio.centro { text-align: center; margin-top: 40px; }
+
+/* ── Conversación ── */
+.conversacion { display: flex; flex-direction: column; min-width: 0; background: var(--fondo); }
+.conversacion header { display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 22px; border-bottom: 1px solid var(--borde); background: var(--panel); }
+.conversacion h2 { margin: 0; font-size: 18px; }
+.tenue { color: var(--tenue); font-size: 13px; }
+.notif { border: 1px solid var(--borde); background: var(--panel); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.notif.on { border-color: #2e7d32; color: #2e7d32; background: #eef8ef; }
+.mensajes { flex: 1; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.anteriores { align-self: center; border: 1px solid var(--borde); background: var(--panel);
+  border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--acento); }
+.msg { display: flex; gap: 10px; align-items: flex-start; max-width: 75%; }
+.msg.mio { align-self: flex-end; flex-direction: row-reverse; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center;
+  font-weight: 700; flex-shrink: 0; }
+.burbuja { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; min-width: 0; }
+.msg.mio .burbuja { background: #e8f0ff; border-color: #cfdcfa; }
+.cab { display: flex; gap: 8px; align-items: baseline; font-size: 13px; flex-wrap: wrap; }
+.hora { color: var(--tenue); font-size: 12px; }
+.inst { font-size: 11px; color: #6b5bd2; background: #f0edff; border-radius: 4px; padding: 0 5px; }
+.texto { white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
+.escribiendo { height: 22px; padding: 0 22px; color: var(--tenue); font-size: 13px; font-style: italic; }
+.enviar { display: flex; gap: 8px; padding: 10px 22px 18px; }
+.enviar input { flex: 1; }
+.bienvenida { margin: auto; text-align: center; }
+
+/* ── Lado derecho ── */
+.lado { border-left: 1px solid var(--borde); background: var(--panel); padding: 16px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px; }
+.lado h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--tenue); margin: 14px 0 4px; }
+.yo { display: flex; gap: 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--borde); }
+.estado { font-size: 12px; color: #c62828; }
+.estado.ok { color: #2e7d32; }
+.yo > div { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.salir { margin-left: auto; flex-shrink: 0; }
+.en-linea { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.en-linea .inst { margin-left: auto; }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: #2fb344; }
+.diag { margin-top: auto; font-size: 12px; display: flex; flex-direction: column; gap: 3px;
+  border-top: 1px solid var(--borde); padding-top: 8px; word-break: break-all; }
+
+.aviso { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #2b2f3a; color: #fff;
+  padding: 10px 16px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 200px 1fr; }
+  .lado { display: none; }
+}

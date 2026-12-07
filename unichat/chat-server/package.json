@@ -1,0 +1,15 @@
+{
+  "name": "unichat-chat-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.9",
+    "ioredis": "^5.11.1",
+    "socket.io": "^4.8.4"
+  }
+}

@@ -1,0 +1,253 @@
+# UniChat · chat distribuido con microservicios (Parcial final de Sistemas Distribuidos)
+#
+#  navegador ─► haproxy :8080 ─► gateway-1 | gateway-2 ─┬─► ms-usuarios-1 | ms-usuarios-2 ─► pg-usuarios
+#                (stats :8404)    (descubren réplicas    ├─► ms-salas ─────────────────────► pg-salas
+#                                  en Consul)            ├─► ms-historial ─────────────────► pg-historial
+#                                                        ├─► chat-server-1|2|3 ◄─► redis (pub/sub + TTL)
+#                                                        └─► web (Angular)          │
+#                                                                                   ▼ chat.events (fanout)
+#                                                     rabbitmq ─► q.historial ─► ms-historial
+#                                                              └► q.notificaciones ─► worker ─► Telegram
+#                                                                                           └─► sistema-externo ─► Discord
+#
+# Uso:  cp .env.example .env   (y llenar Telegram / Discord)
+#       docker compose up -d --build
+#
+# Páginas:  app http://localhost:8080 · HAProxy http://localhost:8404/stats · Consul http://localhost:8500
+#           RabbitMQ http://localhost:15672 (unichat/unichat123) · sistema externo http://localhost:8090
+
+name: unichat
+
+# ── Plantillas ───────────────────────────────────────────────────────────
+x-go: &go
+  image: unichat/go:latest # una sola imagen con los 5 binarios Go (la construye gateway-1)
+  restart: "no"            # para que una instancia detenida en la demo siga caída
+  networks: [unichat]
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+    interval: 3s
+    timeout: 2s
+    retries: 20
+    start_period: 5s
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  environment:
+    POSTGRES_USER: unichat
+    POSTGRES_PASSWORD: unichat
+  tmpfs:
+    - /var/lib/postgresql/data # base de datos en RAM (una por servicio)
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U unichat"]
+    interval: 2s
+    timeout: 2s
+    retries: 30
+  networks: [unichat]
+
+x-ms-usuarios: &ms-usuarios
+  <<: *go
+  command: ["/app/ms-usuarios"]
+  environment:
+    CONSUL_ADDR: http://consul:8500
+    DATABASE_URL: postgres://unichat:unichat@pg-usuarios:5432/usuarios?sslmode=disable
+  depends_on:
+    consul: { condition: service_started }
+    pg-usuarios: { condition: service_healthy }
+
+x-gateway: &gateway
+  <<: *go
+  command: ["/app/gateway"]
+  environment:
+    CONSUL_ADDR: http://consul:8500
+    WEB_URL: http://web:80
+  depends_on:
+    consul: { condition: service_started }
+
+x-chat: &chat
+  image: unichat/chat-server:latest
+  restart: "no"
+  networks: [unichat]
+  depends_on:
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    consul: { condition: service_started }
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+    interval: 3s
+    timeout: 2s
+    retries: 20
+
+x-chat-env: &chat-env
+  REDIS_URL: redis://redis:6379
+  RABBITMQ_URL: amqp://unichat:unichat123@rabbitmq:5672
+  CONSUL_ADDR: http://consul:8500
+
+services:
+  # ── Infraestructura ────────────────────────────────────────────────────
+  consul:
+    image: hashicorp/consul:1.19
+    container_name: consul
+    command: agent -dev -client=0.0.0.0 -ui -log-level=warn
+    ports: ["8500:8500"]
+    networks: [unichat]
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    # Ex = avisar cuando una clave con TTL expira (presencia y "escribiendo").
+    command: ["redis-server", "--notify-keyspace-events", "Ex", "--save", "", "--appendonly", "no"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    networks: [unichat]
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: rabbitmq
+    hostname: rabbitmq
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    ports:
+      - "5672:5672"
+      - "15672:15672" # consola: http://localhost:15672 (unichat / unichat123)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [unichat]
+
+  pg-usuarios:
+    <<: *postgres
+    container_name: pg-usuarios
+    environment: { POSTGRES_USER: unichat, POSTGRES_PASSWORD: unichat, POSTGRES_DB: usuarios }
+  pg-salas:
+    <<: *postgres
+    container_name: pg-salas
+    environment: { POSTGRES_USER: unichat, POSTGRES_PASSWORD: unichat, POSTGRES_DB: salas }
+  pg-historial:
+    <<: *postgres
+    container_name: pg-historial
+    environment: { POSTGRES_USER: unichat, POSTGRES_PASSWORD: unichat, POSTGRES_DB: historial }
+
+  # ── Microservicios (Go) ────────────────────────────────────────────────
+  # El hostname es el ID de la instancia en Consul y en la cabecera X-Instance.
+  ms-usuarios-1:
+    <<: *ms-usuarios
+    container_name: ms-usuarios-1
+    hostname: ms-usuarios-1
+  ms-usuarios-2:
+    <<: *ms-usuarios
+    container_name: ms-usuarios-2
+    hostname: ms-usuarios-2
+
+  ms-salas:
+    <<: *go
+    container_name: ms-salas
+    hostname: ms-salas
+    command: ["/app/ms-salas"]
+    environment:
+      CONSUL_ADDR: http://consul:8500
+      DATABASE_URL: postgres://unichat:unichat@pg-salas:5432/salas?sslmode=disable
+    depends_on:
+      consul: { condition: service_started }
+      pg-salas: { condition: service_healthy }
+
+  ms-historial:
+    <<: *go
+    container_name: ms-historial
+    hostname: ms-historial
+    command: ["/app/ms-historial"]
+    environment:
+      CONSUL_ADDR: http://consul:8500
+      DATABASE_URL: postgres://unichat:unichat@pg-historial:5432/historial?sslmode=disable
+      RABBITMQ_URL: amqp://unichat:unichat123@rabbitmq:5672/
+    depends_on:
+      consul: { condition: service_started }
+      pg-historial: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  # ── Servidores de chat (Node.js + Socket.IO) ───────────────────────────
+  chat-server-1:
+    <<: *chat
+    build: ./chat-server
+    container_name: chat-server-1
+    hostname: chat-server-1
+    environment: { <<: *chat-env, INSTANCIA: chat-server-1 }
+  chat-server-2:
+    <<: *chat
+    container_name: chat-server-2
+    hostname: chat-server-2
+    environment: { <<: *chat-env, INSTANCIA: chat-server-2 }
+  chat-server-3:
+    <<: *chat
+    container_name: chat-server-3
+    hostname: chat-server-3
+    environment: { <<: *chat-env, INSTANCIA: chat-server-3 }
+
+  # ── Notificaciones ─────────────────────────────────────────────────────
+  worker-notificaciones:
+    build: ./worker-notificaciones
+    image: unichat/worker-notificaciones:latest
+    container_name: worker-notificaciones
+    hostname: worker-notificaciones
+    restart: "no"
+    environment:
+      RABBITMQ_URL: amqp://unichat:unichat123@rabbitmq:5672
+      MS_SALAS_URL: http://ms-salas:8080
+      SISTEMA_EXTERNO_URL: http://sistema-externo:8080/webhook
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+    networks: [unichat]
+
+  sistema-externo:
+    <<: *go
+    container_name: sistema-externo
+    hostname: sistema-externo
+    command: ["/app/sistema-externo"]
+    environment:
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+    ports: ["8090:8080"] # página de eventos: http://localhost:8090
+
+  # ── Frontend (Angular servido por nginx) ───────────────────────────────
+  web:
+    build: ./web
+    image: unichat/web:latest
+    container_name: web
+    restart: "no"
+    networks: [unichat]
+
+  # ── API gateways ───────────────────────────────────────────────────────
+  gateway-1:
+    <<: *gateway
+    build: ./go # construye unichat/go para todos los servicios Go
+    container_name: gateway-1
+    hostname: gateway-1
+  gateway-2:
+    <<: *gateway
+    container_name: gateway-2
+    hostname: gateway-2
+
+  # ── Balanceador externo ────────────────────────────────────────────────
+  haproxy:
+    image: haproxy:2.9-alpine
+    container_name: haproxy
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "8080:8080" # entrada única del sistema
+      - "8404:8404" # estadísticas: http://localhost:8404/stats
+    depends_on:
+      gateway-1: { condition: service_started }
+      gateway-2: { condition: service_started }
+    networks: [unichat]
+
+networks:
+  unichat:
+    name: unichat
