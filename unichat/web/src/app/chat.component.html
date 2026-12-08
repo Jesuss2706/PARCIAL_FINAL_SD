@@ -1,127 +1,145 @@
 <div class="app">
-  <!-- ── Salas ─────────────────────────────────────────────── -->
-  <aside class="salas">
-    <div class="marca">Uni<span>Chat</span></div>
+  <aside class="salas" aria-label="Salas">
+    <h2 class="marca">Uni<span>Chat</span></h2>
+    <button class="alternar-salas" type="button" aria-controls="lista-salas"
+            [attr.aria-expanded]="salasDesplegadas()" (click)="salasDesplegadas.set(!salasDesplegadas())">
+      Salas <span aria-hidden="true"></span>
+    </button>
+    <div id="lista-salas" class="lista-salas" [class.desplegada]="salasDesplegadas()">
+      <form class="crear" (ngSubmit)="crearSala()">
+        <label for="nueva-sala">Nueva sala</label>
+        <input id="nueva-sala" name="nuevaSala" [(ngModel)]="nuevaSala" placeholder="Nombre de la sala" maxlength="40" />
+        <label class="check">
+          <input type="checkbox" name="notif" [(ngModel)]="nuevaSalaNotificar" /> Notificar a Telegram
+        </label>
+        <button class="primario" type="submit" [disabled]="!nuevaSala.trim()">Crear sala</button>
+      </form>
 
-    <form class="crear" (ngSubmit)="crearSala()">
-      <input name="nuevaSala" [(ngModel)]="nuevaSala" placeholder="Nueva sala…" maxlength="40" />
-      <label class="check">
-        <input type="checkbox" name="notif" [(ngModel)]="nuevaSalaNotificar" /> Notificar a Telegram
-      </label>
-      <button class="primario" type="submit" [disabled]="!nuevaSala.trim()">Crear sala</button>
-    </form>
-
-    <h3>Mis salas</h3>
-    @for (s of misSalas(); track s.id) {
-      <button class="sala" [class.activa]="s.id === salaActivaId()" (click)="abrir(s)">
-        <span class="nombre"># {{ s.nombre }}</span>
-        <span class="meta">{{ s.miembros }} 👤 @if (s.notificar) { · 🔔 }</span>
-      </button>
-    } @empty {
-      <p class="vacio">Crea una sala o únete a una.</p>
-    }
-
-    @if (otrasSalas().length) {
-      <h3>Otras salas</h3>
-      @for (s of otrasSalas(); track s.id) {
-        <div class="sala otra">
-          <span class="nombre"># {{ s.nombre }}</span>
-          <button class="enlace" (click)="unirse(s)">Unirme</button>
-        </div>
+      <section class="grupo">
+        <h3>Mis salas</h3>
+        @for (s of misSalas(); track s.id) {
+          <button class="sala" type="button" [attr.aria-current]="s.id === salaActivaId() ? 'true' : null" (click)="abrir(s)">
+            <span>
+              <strong>{{ s.nombre }}</strong>
+              <small>{{ s.miembros }} {{ s.miembros === 1 ? 'miembro' : 'miembros' }}@if (s.notificar) { · Telegram }</small>
+            </span>
+          </button>
+        } @empty {
+          <p class="tenue">Crea una sala o únete a una.</p>
+        }
+      </section>
+      @if (otrasSalas().length) {
+        <section class="grupo">
+          <h3>Otras salas</h3>
+          @for (s of otrasSalas(); track s.id) {
+            <div class="otra">
+              <span>{{ s.nombre }}</span>
+              <button class="enlace" type="button" (click)="unirse(s)" [attr.aria-label]="'Unirme a ' + s.nombre">Unirme</button>
+            </div>
+          }
+        </section>
       }
-    }
+    </div>
   </aside>
 
-  <!-- ── Conversación ──────────────────────────────────────── -->
   <main class="conversacion">
     @if (salaActiva(); as s) {
-      <header>
+      <header class="cabecera-sala">
         <div>
-          <h2># {{ s.nombre }}</h2>
-          <span class="tenue">creada por {{ s.creador }} · {{ s.miembros }} miembro(s)</span>
+          <h1>{{ s.nombre }}</h1>
+          <p class="tenue">Creada por {{ s.creador }} · {{ s.miembros }} {{ s.miembros === 1 ? 'miembro' : 'miembros' }}</p>
         </div>
-        <button class="notif" [class.on]="s.notificar" (click)="cambiarNotificacion(s)"
-                [title]="s.notificar ? 'Los mensajes se envían a Telegram' : 'Activar envío a Telegram'">
-          {{ s.notificar ? '🔔 Telegram activo' : '🔕 Telegram apagado' }}
+        <button class="notif" type="button" [attr.aria-pressed]="s.notificar"
+                (click)="cambiarNotificacion(s)" aria-label="Notificar a Telegram"
+                [title]="s.notificar ? 'Desactivar envío a Telegram' : 'Activar envío a Telegram'">
+          Telegram {{ s.notificar ? 'activo' : 'apagado' }}
         </button>
       </header>
 
       <div class="mensajes" #lista (scroll)="alDesplazar(lista)">
         @if (hayMasHistorial()) {
-          <button class="anteriores" (click)="anteriores()" [disabled]="cargandoHistorial()">
+          <button class="secundario anteriores" type="button" (click)="anteriores()" [disabled]="cargandoHistorial()">
             {{ cargandoHistorial() ? 'Cargando…' : 'Cargar mensajes anteriores' }}
           </button>
         }
         @for (m of mensajes(); track m.eventId) {
           <div class="msg" [class.mio]="m.usuario === usuario()">
-            <div class="avatar" [style.background]="colorDe(m.usuario)">{{ inicial(m.usuario) }}</div>
+            <span class="avatar" [style.color]="colorDe(m.usuario)" aria-hidden="true">{{ inicial(m.usuario) }}</span>
             <div class="burbuja">
               <div class="cab">
-                <b>{{ m.usuario }}</b>
-                <span class="hora">{{ m.fecha | date: 'HH:mm:ss' }}</span>
-                <span class="inst" title="chat-server que recibió el mensaje">{{ m.instancia }}</span>
+                <strong>{{ m.usuario }}</strong>
+                <span class="inst" title="Servidor que recibió el mensaje">{{ m.instancia }}</span>
               </div>
-              <div class="texto">{{ m.texto }}</div>
+              <p class="texto">{{ m.texto }}</p>
+              <time class="hora" [attr.datetime]="m.fecha">{{ m.fecha | date: 'h:mm a' }}</time>
             </div>
           </div>
         } @empty {
-          <p class="vacio centro">Todavía no hay mensajes en esta sala. ¡Escribe el primero!</p>
+          <div class="bienvenida">
+            <span class="hash" aria-hidden="true">#</span>
+            <h2>Todavía no hay mensajes</h2>
+            <p class="tenue">Escribe el primer mensaje de esta sala.</p>
+          </div>
         }
       </div>
 
-      <div class="escribiendo">
+      <div class="escribiendo" aria-live="polite">
         @if (escribiendo().length) { {{ textoEscribiendo(escribiendo()) }} }
       </div>
-
       <form class="enviar" (ngSubmit)="enviar()">
-        <input name="texto" [(ngModel)]="texto" (input)="tecleando()" placeholder="Escribe un mensaje…"
-               maxlength="1000" autocomplete="off" />
-        <button class="primario" type="submit" [disabled]="!texto.trim()">Enviar</button>
+        <input name="texto" [(ngModel)]="texto" (input)="tecleando()" aria-label="Mensaje"
+               placeholder="Escribe un mensaje…" maxlength="1000" autocomplete="off" />
+        <button class="primario" type="submit" [disabled]="!texto.trim()"
+                aria-label="Enviar mensaje" title="Enviar mensaje">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" focusable="false">
+            <path d="M2 3.2 22 12 2 20.8 4.1 13l10.1-1-10.1-1z" />
+          </svg>
+        </button>
       </form>
     } @else {
       <div class="bienvenida">
-        <h2>Hola, {{ usuario() }} 👋</h2>
-        <p class="tenue">Elige una sala a la izquierda o crea una nueva.</p>
+        <h1>Hola, {{ usuario() }}</h1>
+        <p class="tenue">Elige una de tus salas o crea una nueva.</p>
       </div>
     }
   </main>
 
-  <!-- ── En línea y estado ─────────────────────────────────── -->
-  <aside class="lado">
-    <div class="yo">
-      <div class="avatar" [style.background]="colorDe(usuario())">{{ inicial(usuario()) }}</div>
-      <div>
-        <b>{{ usuario() }}</b>
-        <div class="estado" [class.ok]="chat.conectado()">
-          @if (chat.conectado()) { ● {{ chat.instancia() ?? 'conectado' }} } @else { ● reconectando… }
+  <aside class="lado" aria-label="Actividad del chat">
+    <div class="sesion">
+      <span class="avatar propio" aria-hidden="true">{{ inicial(usuario()) }}</span>
+      <div class="identidad">
+        <strong>{{ usuario() }}</strong>
+        <span class="estado" [class.ok]="chat.conectado()">
+          {{ chat.conectado() ? (chat.instancia() ?? 'Conectado') : 'Reconectando…' }}
+        </span>
+      </div>
+      <button class="enlace salir" type="button" (click)="cerrarSesion()">Salir</button>
+    </div>
+    <section class="presencia">
+      <h2>En línea <span class="contador">{{ chat.totalEnLinea() }}</span></h2>
+      @for (u of chat.enLinea(); track u.usuario) {
+        <div class="en-linea">
+          <span class="punto" aria-hidden="true"></span>
+          <span>{{ u.usuario }}</span>
+          <span class="inst">{{ u.instancia }}</span>
         </div>
-      </div>
-      <button class="enlace salir" (click)="cerrarSesion()">Salir</button>
-    </div>
-
-    <h3>En línea ({{ chat.totalEnLinea() }})</h3>
-    @for (u of chat.enLinea(); track u.usuario) {
-      <div class="en-linea">
-        <span class="punto"></span>
-        <span>{{ u.usuario }}</span>
-        <span class="inst">{{ u.instancia }}</span>
-      </div>
-    } @empty {
-      <p class="vacio">Nadie en línea</p>
-    }
-
-    <div class="diag">
-      <h3>Diagnóstico</h3>
-      <div><span class="tenue">WebSocket:</span> {{ chat.instancia() ?? '—' }}</div>
-      @if (api.rastro(); as r) {
-        <div><span class="tenue">Última petición:</span> {{ r.ruta }}</div>
-        <div><span class="tenue">Gateway:</span> {{ r.gateway ?? '—' }}</div>
-        <div><span class="tenue">Réplica:</span> {{ r.instancia ?? '—' }}</div>
+      } @empty {
+        <p class="tenue">Nadie en línea</p>
       }
-    </div>
+    </section>
+    <section class="diag">
+      <h2>Diagnóstico</h2>
+      <dl>
+        <dt>WebSocket</dt><dd>{{ chat.instancia() ?? '—' }}</dd>
+        @if (api.rastro(); as r) {
+          <dt>Última petición</dt><dd>{{ r.ruta }}</dd>
+          <dt>Gateway</dt><dd>{{ r.gateway ?? '—' }}</dd>
+          <dt>Réplica</dt><dd>{{ r.instancia ?? '—' }}</dd>
+        }
+      </dl>
+    </section>
   </aside>
 </div>
-
 @if (aviso()) {
-  <div class="aviso">{{ aviso() }}</div>
+  <div class="aviso" role="status">{{ aviso() }}</div>
 }

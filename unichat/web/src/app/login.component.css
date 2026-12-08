@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.login { flex: 1; display: grid; place-items: center; padding: 2rem 1rem; }
+.tarjeta { display: grid; width: min(100%, 28rem); gap: 1.25rem; padding: clamp(1.25rem, 6vw, 2rem); }
+header, .campo { display: grid; gap: .25rem; }
+h1 { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+h1 span { color: #2f6fed; }
+form { display: grid; gap: 1.25rem; }
+label { font-size: .875rem; font-weight: 600; }
+.campo small { color: var(--tenue); font-size: .75rem; }
+.acceso-existente { color: var(--tenue); text-align: center; font-size: .875rem; }
+.error {
+  display: grid;
+  justify-items: start;
+  gap: .25rem;
+  padding: .75rem 1rem;
+  border: 1px solid #fecaca;
+  border-radius: var(--radio);
+  color: var(--error);
+  background: #fef2f2;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+footer {
+  padding: 1rem;
+  border-top: 1px solid var(--acento-hover);
+  background: var(--texto);
+  color: var(--borde);
+  text-align: center;
+  font-size: .75rem;
+}

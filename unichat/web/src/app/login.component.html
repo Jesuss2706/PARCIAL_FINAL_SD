@@ -1,0 +1,34 @@
+<main class="login">
+    <section class="tarjeta" aria-labelledby="titulo-acceso">
+      <header>
+        <h1 id="titulo-acceso">Uni<span>Chat</span></h1>
+        <p class="tenue">Chat distribuido por salas para grupos de estudio</p>
+      </header>
+
+      <form (ngSubmit)="registrar()">
+        <div class="campo">
+          <label for="nombre">Nombre de usuario</label>
+          <input id="nombre" name="nombre" [(ngModel)]="nombre" maxlength="20" required
+                 autocomplete="username" placeholder="ej. ana_g" aria-describedby="ayuda-nombre" autofocus />
+          <small id="ayuda-nombre">De 3 a 20 letras, números o guion bajo.</small>
+        </div>
+        @if (error()) {
+          <div class="error" role="alert">
+            {{ error() }}
+            @if (duplicado()) {
+              <button class="enlace" type="button" (click)="entrar()" [disabled]="cargando()">
+                Entrar como {{ nombre.trim() }}
+              </button>
+            }
+          </div>
+        }
+        <button class="primario" type="submit" [disabled]="cargando() || !nombre.trim()">Registrarme</button>
+      </form>
+
+      <p class="acceso-existente">
+        ¿Ya tienes usuario?
+        <button class="enlace" type="button" (click)="entrar()" [disabled]="cargando() || !nombre.trim()">Entrar</button>
+      </p>
+    </section>
+</main>
+<footer>UniChat · Chat distribuido por salas</footer>

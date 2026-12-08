@@ -23,6 +23,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   readonly chat = inject(ChatService);
 
   readonly salas = signal<Sala[]>([]);
+  readonly salasDesplegadas = signal(false);
   readonly salaActivaId = signal<number | null>(null);
   readonly salaActiva = computed(() => this.salas().find((s) => s.id === this.salaActivaId()) ?? null);
   readonly misSalas = computed(() => this.salas().filter((s) => s.esMiembro));
@@ -116,6 +117,7 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   abrir(s: Sala) {
     if (!s.esMiembro) return;
+    this.salasDesplegadas.set(false);
     this.salaActivaId.set(s.id);
     this.pegadoAbajo = true;
     this.cargarHistorial(s.id, true);
@@ -192,7 +194,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   colorDe(nombre: string) {
     let h = 0;
     for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return `hsl(${h} 55% 45%)`;
+    return `hsl(${h} 45% 32%)`;
   }
 
   cerrarSesion() {
